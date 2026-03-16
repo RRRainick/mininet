@@ -273,8 +273,15 @@ class TCIntf( Intf ):
                           'rate %fMbit burst 15000 latency %fms' %
                           ( bw, latency_ms ) ]
             else:
+                # Calculate r2q: target quantum is 1500 bytes (MTU)
+                # rate in bytes/sec = bw * 10^6 / 8 = bw * 125000
+                # r2q = rate / quantum = bw * 125000 / 1500 = bw * 250 / 3
+                r2q = max( 1, int( bw * 250 / 3 ) )
                 if not smooth_change:
-                    cmds += [ '%s qdisc add dev %s root handle 5:0 htb default 1']
+                    cmds += [ '%%s qdisc add dev %%s root handle 5:0 htb default 1 r2q %d' % r2q ]
+                else:
+                    # Smoothly update r2q using qdisc replace
+                    cmds += [ '%%s qdisc replace dev %%s root handle 5:0 htb default 1 r2q %d' % r2q ]
                 cmds += [ '%s class ' + smooth_change_str +
                           ' dev %s parent 5:0 classid 5:1 htb ' +
                           'rate %fMbit burst 15k' % bw ]
